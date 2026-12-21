@@ -19,6 +19,11 @@ import {
   Users,
   Cake,
   ExternalLink,
+  UserSquare2,
+  Camera,
+  Sparkles,
+  Send,
+  Copy,
 } from "lucide-react";
 import PubmatCanvas from "@/components/PubmatCanvas";
 import {
@@ -29,6 +34,7 @@ import {
   PhotoPosition,
   PubmatData,
   PubmatTemplate,
+  VisualStyleId,
 } from "@/types/pubmat";
 
 type EditorTab = "layout" | "content" | "style";
@@ -41,10 +47,44 @@ const TEMPLATE_PRESETS: Record<
     preset: Partial<PubmatData>;
   }
 > = {
+  officer: {
+    label: "Officer Pubmat",
+    icon: <UserSquare2 size={16} />,
+    preset: {
+      format: "portrait",
+      visualStyle: "editorial-poster",
+      eyebrow: "EXECUTIVE COMMITTEE",
+      headline: "EXECUTIVE",
+      accentWord: "OFFICERS",
+      body: "United Youth. Shared Purpose. Lasting Peace.",
+      personName: "John L. Palangeo",
+      personRole: "President",
+      personAffiliation: "STI College Legazpi • BS Information Technology",
+      termLabel: "'26–'27",
+      backdropText: "YUP-O",
+    },
+  },
+  dpblast: {
+    label: "DP Blast Frame",
+    icon: <Camera size={16} />,
+    preset: {
+      format: "square",
+      visualStyle: "bento-grid",
+      eyebrow: "OFFICIAL DP BLAST",
+      headline: "UNITED YOUTH.",
+      accentWord: "LASTING PEACE.",
+      body: "YUP-O TABUK CITY • YOUTH LEADERSHIP SUMMIT 2026",
+      personName: "John L. Palangeo",
+      personRole: "President • YUP-O Tabuk City",
+      termLabel: "'26–'27",
+    },
+  },
   recruitment: {
     label: "Officer Vacancies",
     icon: <Users size={16} />,
     preset: {
+      format: "square",
+      visualStyle: "bento-grid",
       eyebrow: "CALL FOR OFFICERS • 2026",
       headline: "WE ARE LOOKING FOR",
       accentWord: "NEW YUP-O OFFICERS.",
@@ -59,6 +99,8 @@ const TEMPLATE_PRESETS: Record<
     label: "Event Poster",
     icon: <CalendarDays size={16} />,
     preset: {
+      format: "square",
+      visualStyle: "bento-grid",
       eyebrow: "YOUTH LEADERSHIP SUMMIT 2026",
       headline: "UNITED YOUTH. SHARED PURPOSE.",
       accentWord: "LASTING PEACE.",
@@ -72,6 +114,8 @@ const TEMPLATE_PRESETS: Record<
     label: "Official Advisory",
     icon: <Megaphone size={16} />,
     preset: {
+      format: "square",
+      visualStyle: "bento-grid",
       eyebrow: "OFFICIAL PUBLIC ADVISORY",
       headline: "GENERAL ASSEMBLY",
       accentWord: "SCHEDULE UPDATE",
@@ -84,6 +128,8 @@ const TEMPLATE_PRESETS: Record<
     label: "Spotlight Quote",
     icon: <Quote size={16} />,
     preset: {
+      format: "square",
+      visualStyle: "bento-grid",
       eyebrow: "LEADERSHIP SPOTLIGHT",
       headline: "Lasting peace starts when young people step forward to",
       accentWord: "lead and serve together.",
@@ -96,6 +142,8 @@ const TEMPLATE_PRESETS: Record<
     label: "Happy Birthday",
     icon: <Cake size={16} />,
     preset: {
+      format: "square",
+      visualStyle: "editorial-poster",
       eyebrow: "YUP-O CELEBRATION",
       headline: "HAPPY",
       accentWord: "BIRTHDAY!",
@@ -107,11 +155,33 @@ const TEMPLATE_PRESETS: Record<
   },
 };
 
+const VISUAL_STYLE_OPTIONS: {
+  id: VisualStyleId;
+  label: string;
+  desc: string;
+}[] = [
+  {
+    id: "bento-grid",
+    label: "Bento Grid Glow",
+    desc: "Luminous tiles, + crosshairs & corner brackets",
+  },
+  {
+    id: "editorial-poster",
+    label: "Editorial Poster",
+    desc: "Giant backdrop type & geometric rings",
+  },
+  {
+    id: "swiss-clean",
+    label: "Swiss Clean",
+    desc: "Minimalist architectural hairline grid",
+  },
+];
+
 const THEME_OPTIONS: { id: BrandThemeId; label: string; swatch: string }[] = [
   { id: "midnight", label: "Midnight Studio", swatch: "#050914" },
-  { id: "navy", label: "YUP-O Navy", swatch: "#0E235E" },
-  { id: "royal", label: "Royal Blue", swatch: "#1D4ED8" },
-  { id: "editorial", label: "Clean White", swatch: "#F8FAFC" },
+  { id: "navy", label: "YUP-O Navy", swatch: "#0A1A40" },
+  { id: "royal", label: "Royal Blue", swatch: "#12369C" },
+  { id: "editorial", label: "Clean Paper", swatch: "#F6F5F0" },
 ];
 
 const PHOTO_POSITIONS: { id: PhotoPosition; label: string }[] = [
@@ -120,12 +190,24 @@ const PHOTO_POSITIONS: { id: PhotoPosition; label: string }[] = [
   { id: "bottom", label: "Bottom" },
 ];
 
+const QUICK_AI_PROMPTS = [
+  "Make an Officer Pubmat for Maryanne C. Blanco, Media Content Manager, Saint Tonis College",
+  "Create a 1:1 DP Blast for YUP-O Youth Leadership Summit 2026",
+  "Switch to Bento Grid Glow in Royal Blue and make headline bigger",
+];
+
 export default function PubmatStudioPage() {
   const [data, setData] = useState<PubmatData>(DEFAULT_PUBMAT);
   const [activeTab, setActiveTab] = useState<EditorTab>("layout");
   const [isExporting, setIsExporting] = useState(false);
   const [exportDone, setExportDone] = useState(false);
-  const [scale, setScale] = useState(0.48);
+  const [copiedCaption, setCopiedCaption] = useState(false);
+  const [scale, setScale] = useState(0.45);
+
+  // AI Copilot State
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiReply, setAiReply] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -133,7 +215,10 @@ export default function PubmatStudioPage() {
   const activeFormat =
     CANVAS_FORMATS.find((f) => f.id === data.format) ?? CANVAS_FORMATS[0];
   const isPortraitTemplate =
-    data.template === "spotlight" || data.template === "birthday";
+    data.template === "spotlight" ||
+    data.template === "birthday" ||
+    data.template === "officer" ||
+    data.template === "dpblast";
 
   useEffect(() => {
     const updateScale = () => {
@@ -188,6 +273,56 @@ export default function PubmatStudioPage() {
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleAiSubmit = async (customPrompt?: string) => {
+    const promptToSend = (customPrompt ?? aiPrompt).trim();
+    if (!promptToSend || aiLoading) return;
+
+    setAiLoading(true);
+    setAiReply(null);
+
+    try {
+      const res = await fetch("/api/ai-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: promptToSend,
+          currentData: data,
+        }),
+      });
+
+      const json = (await res.json()) as {
+        patch?: Partial<PubmatData>;
+        reply?: string;
+        error?: string;
+      };
+
+      if (!res.ok) {
+        setAiReply(json.error || "Could not apply AI update.");
+        return;
+      }
+
+      if (json.patch && Object.keys(json.patch).length > 0) {
+        setData((prev) => ({ ...prev, ...json.patch }));
+      }
+      setAiReply(json.reply || "Design updated.");
+      if (!customPrompt) setAiPrompt("");
+    } catch {
+      setAiReply("Network error while reaching AI Copilot.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleCopyDpCaption = async () => {
+    try {
+      await navigator.clipboard.writeText(data.dpCaption);
+      setCopiedCaption(true);
+      setTimeout(() => setCopiedCaption(false), 2000);
+    } catch {
+      alert("Could not copy caption automatically.");
+    }
   };
 
   const handleExportPng = async () => {
@@ -247,7 +382,7 @@ export default function PubmatStudioPage() {
               YUP-<span className="text-[#FACC15]">O</span> Pubmat Studio
             </h1>
             <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-slate-400 mt-1 hidden sm:block">
-              Media &amp; Communications Workspace
+              AI-Assisted Media &amp; Communications Studio
             </p>
           </div>
         </div>
@@ -302,6 +437,69 @@ export default function PubmatStudioPage() {
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-4rem)]">
         {/* LEFT CONTROL PANEL */}
         <aside className="lg:col-span-4 bg-[#070D1E] border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col">
+          {/* ALWAYS-ON AI COPILOT BAR */}
+          <div className="p-3.5 bg-[#0A132B] border-b border-white/10 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#FACC15]">
+                <Sparkles size={13} />
+                AI Design Copilot
+              </span>
+              <span className="text-[10px] font-mono text-slate-400">
+                Request live edits
+              </span>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleAiSubmit();
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="e.g. Make a DP Blast for Youth Summit..."
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#050914] border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#FACC15]"
+              />
+              <button
+                type="submit"
+                disabled={aiLoading || !aiPrompt.trim()}
+                aria-label="Send AI request"
+                className="p-2.5 rounded-xl bg-[#FACC15] hover:bg-white text-[#050914] disabled:opacity-50 transition-colors shrink-0"
+              >
+                {aiLoading ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Send size={14} />
+                )}
+              </button>
+            </form>
+
+            {/* Quick AI Chips */}
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_AI_PROMPTS.map((chip, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={() => handleAiSubmit(chip)}
+                  className="text-[10px] px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition-colors text-left truncate max-w-full"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+
+            {aiReply && (
+              <div className="px-3 py-2 rounded-xl bg-[#1D4ED8]/20 border border-[#60A5FA]/30 text-[11px] text-blue-100 leading-relaxed">
+                {aiReply}
+              </div>
+            )}
+          </div>
+
+          {/* Tab Switcher */}
           <div className="grid grid-cols-3 p-2 gap-1.5 border-b border-white/10 bg-[#050914]/60">
             {[
               { id: "layout" as const, label: "Template", icon: <LayoutTemplate size={14} /> },
@@ -327,8 +525,9 @@ export default function PubmatStudioPage() {
             })}
           </div>
 
-          <div className="p-5 space-y-6 overflow-y-auto lg:max-h-[calc(100vh-8rem)]">
-            {/* TAB 1: TEMPLATE & SIZE */}
+          {/* Scrollable Form Panel */}
+          <div className="p-5 space-y-6 overflow-y-auto lg:max-h-[calc(100vh-19rem)]">
+            {/* TAB 1: TEMPLATE & FORMAT */}
             {activeTab === "layout" && (
               <>
                 <div className="space-y-3">
@@ -345,14 +544,14 @@ export default function PubmatStudioPage() {
                             key={key}
                             type="button"
                             onClick={() => applyTemplate(key)}
-                            className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col gap-2 ${
+                            className={`p-3 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
                               active
                                 ? "bg-[#1D4ED8]/25 border-[#FACC15] text-white shadow-md"
                                 : "bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25"
                             }`}
                           >
                             <div
-                              className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                                 active
                                   ? "bg-[#FACC15] text-[#0A1633]"
                                   : "bg-white/10 text-slate-300"
@@ -360,13 +559,43 @@ export default function PubmatStudioPage() {
                             >
                               {item.icon}
                             </div>
-                            <span className="text-xs font-black uppercase tracking-tight">
+                            <span className="text-xs font-black uppercase tracking-tight leading-tight">
                               {item.label}
                             </span>
                           </button>
                         );
                       }
                     )}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <label className="block text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#FACC15]">
+                    Design Style Engine
+                  </label>
+                  <div className="space-y-2">
+                    {VISUAL_STYLE_OPTIONS.map((styleOpt) => {
+                      const active = data.visualStyle === styleOpt.id;
+                      return (
+                        <button
+                          key={styleOpt.id}
+                          type="button"
+                          onClick={() => updateField("visualStyle", styleOpt.id)}
+                          className={`w-full p-3 rounded-xl border text-left transition-all ${
+                            active
+                              ? "bg-white/10 border-[#FACC15] text-white"
+                              : "bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25"
+                          }`}
+                        >
+                          <div className="text-xs font-black uppercase tracking-tight">
+                            {styleOpt.label}
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            {styleOpt.desc}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -426,6 +655,8 @@ export default function PubmatStudioPage() {
                   <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
                     {data.template === "spotlight"
                       ? "Quote Opening"
+                      : data.template === "dpblast"
+                      ? "Campaign Banner Title"
                       : "Main Headline"}
                   </label>
                   <input
@@ -452,7 +683,9 @@ export default function PubmatStudioPage() {
                   <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
                     {data.template === "birthday"
                       ? "Birthday Message"
-                      : "Description / Details"}
+                      : data.template === "dpblast"
+                      ? "Campaign Subline"
+                      : "Description / Motto"}
                   </label>
                   <textarea
                     rows={3}
@@ -461,6 +694,132 @@ export default function PubmatStudioPage() {
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15] resize-none"
                   />
                 </div>
+
+                {isPortraitTemplate && (
+                  <div className="grid grid-cols-1 gap-3 pt-2 border-t border-white/10">
+                    <div>
+                      <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                        {data.template === "birthday"
+                          ? "Celebrant Full Name"
+                          : "Officer / Member Full Name"}
+                      </label>
+                      <input
+                        type="text"
+                        value={data.personName}
+                        onChange={(e) =>
+                          updateField("personName", e.target.value)
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                        Position / Role
+                      </label>
+                      <input
+                        type="text"
+                        value={data.personRole}
+                        onChange={(e) =>
+                          updateField("personRole", e.target.value)
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15]"
+                      />
+                    </div>
+
+                    {data.template === "officer" && (
+                      <>
+                        <div>
+                          <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                            School / Affiliation
+                          </label>
+                          <input
+                            type="text"
+                            value={data.personAffiliation}
+                            onChange={(e) =>
+                              updateField("personAffiliation", e.target.value)
+                            }
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15]"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                              Term Year
+                            </label>
+                            <input
+                              type="text"
+                              value={data.termLabel}
+                              onChange={(e) =>
+                                updateField("termLabel", e.target.value)
+                              }
+                              className="w-full px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                              Giant Backdrop Word
+                            </label>
+                            <input
+                              type="text"
+                              value={data.backdropText}
+                              onChange={(e) =>
+                                updateField("backdropText", e.target.value)
+                              }
+                              className="w-full px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15]"
+                            />
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {data.template === "dpblast" && (
+                      <div className="space-y-2 pt-2 border-t border-white/10">
+                        <div className="flex items-center justify-between">
+                          <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-[#FACC15]">
+                            Facebook DP Blast Caption
+                          </label>
+                          <button
+                            type="button"
+                            onClick={handleCopyDpCaption}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-[#FACC15] text-[#050914] hover:bg-white transition-colors"
+                          >
+                            {copiedCaption ? (
+                              <>
+                                <Check size={12} /> Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={12} /> Copy Caption
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <textarea
+                          rows={5}
+                          value={data.dpCaption}
+                          onChange={(e) =>
+                            updateField("dpCaption", e.target.value)
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white focus:outline-none focus:border-[#FACC15] resize-none"
+                        />
+                      </div>
+                    )}
+
+                    {data.template === "birthday" && (
+                      <div>
+                        <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                          Birthday Date (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={data.date}
+                          onChange={(e) => updateField("date", e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15]"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {data.template === "event" && (
                   <div className="grid grid-cols-1 gap-3 pt-2 border-t border-white/10">
@@ -518,10 +877,9 @@ export default function PubmatStudioPage() {
                         className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white focus:outline-none focus:border-[#FACC15] resize-none"
                       />
                     </div>
-
                     <div>
                       <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
-                        Application Callout / Eligibility
+                        Application Callout
                       </label>
                       <textarea
                         rows={2}
@@ -549,53 +907,6 @@ export default function PubmatStudioPage() {
                   </div>
                 )}
 
-                {isPortraitTemplate && (
-                  <div className="grid grid-cols-1 gap-3 pt-2 border-t border-white/10">
-                    <div>
-                      <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
-                        {data.template === "birthday"
-                          ? "Celebrant Full Name"
-                          : "Speaker / Officer Name"}
-                      </label>
-                      <input
-                        type="text"
-                        value={data.personName}
-                        onChange={(e) =>
-                          updateField("personName", e.target.value)
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
-                        Position / Affiliation
-                      </label>
-                      <input
-                        type="text"
-                        value={data.personRole}
-                        onChange={(e) =>
-                          updateField("personRole", e.target.value)
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15]"
-                      />
-                    </div>
-                    {data.template === "birthday" && (
-                      <div>
-                        <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
-                          Birthday Date Badge (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          value={data.date}
-                          onChange={(e) => updateField("date", e.target.value)}
-                          placeholder="e.g. DECEMBER 21"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:outline-none focus:border-[#FACC15]"
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-
                 <div className="grid grid-cols-1 gap-3 pt-2 border-t border-white/10">
                   <div>
                     <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
@@ -612,7 +923,7 @@ export default function PubmatStudioPage() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-1.5">
-                      Main Website Pill (Footer Right)
+                      Main Website Stamp (Footer Right)
                     </label>
                     <input
                       type="text"
@@ -662,32 +973,55 @@ export default function PubmatStudioPage() {
                   </div>
 
                   {data.photoUrl && (
-                    <div className="pt-2 space-y-2">
-                      <span className="block text-[11px] font-mono text-slate-400">
-                        Photo Framing Focus
-                      </span>
-                      <div className="grid grid-cols-3 gap-2">
-                        {PHOTO_POSITIONS.map((pos) => (
-                          <button
-                            key={pos.id}
-                            type="button"
-                            onClick={() => updateField("photoPosition", pos.id)}
-                            className={`py-2 px-2 rounded-lg text-[11px] font-bold border transition-all ${
-                              data.photoPosition === pos.id
-                                ? "bg-[#FACC15] text-[#0A1633] border-[#FACC15]"
-                                : "bg-white/[0.04] text-slate-300 border-white/10 hover:border-white/25"
-                            }`}
-                          >
-                            {pos.label}
-                          </button>
-                        ))}
+                    <div className="pt-2 space-y-3">
+                      <div>
+                        <span className="block text-[11px] font-mono text-slate-400 mb-1.5">
+                          Photo Framing Focus
+                        </span>
+                        <div className="grid grid-cols-3 gap-2">
+                          {PHOTO_POSITIONS.map((pos) => (
+                            <button
+                              key={pos.id}
+                              type="button"
+                              onClick={() =>
+                                updateField("photoPosition", pos.id)
+                              }
+                              className={`py-2 px-2 rounded-lg text-[11px] font-bold border transition-all ${
+                                data.photoPosition === pos.id
+                                  ? "bg-[#FACC15] text-[#0A1633] border-[#FACC15]"
+                                  : "bg-white/[0.04] text-slate-300 border-white/10 hover:border-white/25"
+                              }`}
+                            >
+                              {pos.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
+                          <span>Photo Zoom</span>
+                          <span className="text-[#FACC15]">
+                            {Math.round(data.photoZoom * 100)}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={100}
+                          max={160}
+                          value={Math.round(data.photoZoom * 100)}
+                          onChange={(e) =>
+                            updateField("photoZoom", Number(e.target.value) / 100)
+                          }
+                          className="w-full accent-[#FACC15]"
+                        />
                       </div>
                     </div>
                   )}
 
                   {data.photoUrl && !isPortraitTemplate && (
-                    <div className="pt-2">
-                      <div className="flex justify-between text-[11px] font-mono text-slate-400 mb-1.5">
+                    <div className="pt-1">
+                      <div className="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
                         <span>Overlay Dimming</span>
                         <span className="text-[#FACC15]">
                           {data.photoOverlayOpacity}%
@@ -710,6 +1044,29 @@ export default function PubmatStudioPage() {
                   )}
                 </div>
 
+                {/* Headline Scale Slider */}
+                <div className="space-y-2 pt-4 border-t border-white/10">
+                  <div className="flex justify-between text-[11px] font-mono text-slate-400">
+                    <span className="uppercase tracking-widest text-[#FACC15] font-bold">
+                      Headline Scale
+                    </span>
+                    <span className="text-[#FACC15]">
+                      {Math.round(data.headlineScale * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={75}
+                    max={135}
+                    value={Math.round(data.headlineScale * 100)}
+                    onChange={(e) =>
+                      updateField("headlineScale", Number(e.target.value) / 100)
+                    }
+                    className="w-full accent-[#FACC15]"
+                  />
+                </div>
+
+                {/* Organization Logo */}
                 <div className="space-y-2.5 pt-4 border-t border-white/10">
                   <label className="block text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#FACC15]">
                     Organization Emblem
@@ -726,6 +1083,7 @@ export default function PubmatStudioPage() {
                   </label>
                 </div>
 
+                {/* Color Themes */}
                 <div className="space-y-2.5 pt-4 border-t border-white/10">
                   <label className="block text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#FACC15]">
                     YUP-O Brand Theme
@@ -757,20 +1115,20 @@ export default function PubmatStudioPage() {
                   </div>
                 </div>
 
+                {/* Layer Toggles */}
                 <div className="space-y-2.5 pt-4 border-t border-white/10">
                   <label className="block text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#FACC15]">
                     Design Layers
                   </label>
-
                   {[
-                    { key: "showDotGrid" as const, label: "Dot Grid Texture" },
+                    { key: "showDotGrid" as const, label: "Grid & Geometric Lines" },
                     {
                       key: "showAmbientGlow" as const,
-                      label: "Ambient Brand Glow",
+                      label: "Luminous Tiles & Accents",
                     },
                     {
                       key: "showFrameBorder" as const,
-                      label: "Editorial Inner Border",
+                      label: "Perimeter Hairline Frame",
                     },
                   ].map((toggle) => (
                     <button
@@ -827,7 +1185,7 @@ export default function PubmatStudioPage() {
           </div>
 
           <div
-            className="relative z-10 rounded-2xl overflow-hidden shadow-[0_30px_90px_-15px_rgba(0,0,0,0.85)] ring-1 ring-white/15"
+            className="relative z-10 rounded-none overflow-hidden shadow-[0_30px_90px_-15px_rgba(0,0,0,0.85)] ring-1 ring-white/15"
             style={{
               width: `${activeFormat.width * scale}px`,
               height: `${activeFormat.height * scale}px`,

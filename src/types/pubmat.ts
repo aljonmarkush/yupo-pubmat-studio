@@ -1,9 +1,13 @@
 export type PubmatTemplate =
+  | "officer"
+  | "dpblast"
   | "recruitment"
   | "event"
   | "advisory"
   | "spotlight"
   | "birthday";
+
+export type VisualStyleId = "bento-grid" | "editorial-poster" | "swiss-clean";
 
 export type CanvasFormatId = "square" | "portrait" | "story" | "landscape";
 
@@ -21,6 +25,7 @@ export interface CanvasFormat {
 
 export interface PubmatData {
   template: PubmatTemplate;
+  visualStyle: VisualStyleId;
   format: CanvasFormatId;
   theme: BrandThemeId;
   eyebrow: string;
@@ -30,19 +35,20 @@ export interface PubmatData {
   date: string;
   time: string;
   venue: string;
-  /**
-   * One item per line.
-   * For Recruitment, you can use "Role Title | Badge | Short description"
-   * e.g. "Public Information Officer (PIO) | 2 SLOTS | Press releases & community updates"
-   */
   highlights: string;
   ctaNote: string;
   personName: string;
   personRole: string;
+  personAffiliation: string;
+  termLabel: string;
+  backdropText: string;
+  dpCaption: string;
   footerEmail: string;
   footerLink: string;
   photoUrl: string | null;
   photoPosition: PhotoPosition;
+  photoZoom: number; // 1.0 to 1.6
+  headlineScale: number; // 0.75 to 1.35
   logoUrl: string;
   photoOverlayOpacity: number;
   showDotGrid: boolean;
@@ -60,13 +66,14 @@ export const CANVAS_FORMATS: CanvasFormat[] = [
 export const MAIN_WEBSITE_URL = "https://yupo-website.vercel.app/";
 
 export const DEFAULT_PUBMAT: PubmatData = {
-  template: "recruitment",
-  format: "square",
+  template: "officer",
+  visualStyle: "bento-grid",
+  format: "portrait",
   theme: "midnight",
-  eyebrow: "CALL FOR OFFICERS • 2026",
-  headline: "WE ARE LOOKING FOR",
-  accentWord: "NEW YUP-O OFFICERS.",
-  body: "Step up and serve Tabuk City youth. We are now accepting applications for vacant executive committee positions:",
+  eyebrow: "EXECUTIVE COMMITTEE",
+  headline: "EXECUTIVE",
+  accentWord: "OFFICERS",
+  body: "United Youth. Shared Purpose. Lasting Peace.",
   date: "MARCH 28, 2026",
   time: "8:00 AM – 4:00 PM",
   venue: "Tabuk City People's Gymnasium",
@@ -75,13 +82,20 @@ export const DEFAULT_PUBMAT: PubmatData = {
   ctaNote:
     "Open to passionate high school & college student leaders in Tabuk City. Send your application via email or visit our website.",
   personName: "John L. Palangeo",
-  personRole: "President, YUP-O Tabuk City",
-  footerEmail: "youthunited4peaceorganization@gmail.com",
+  personRole: "President",
+  personAffiliation: "STI College Legazpi • BS Information Technology",
+  termLabel: "'26–'27",
+  backdropText: "YUP-O",
+  dpCaption:
+    "UNITED YOUTH. SHARED PURPOSE. LASTING PEACE. ✨\n\nI am [Your Name], proudly standing with the Youth United for Peace Organization (YUP-O) — Tabuk City!\n\nTogether, let's lead, serve, and build meaningful change across our campuses and communities.\n\n#YUPO #TabukCityYouth #UnitedYouthForPeace",
+  footerEmail: "yupotabukcity@gmail.com",
   footerLink: "yupo-website.vercel.app",
   photoUrl: null,
   photoPosition: "top",
+  photoZoom: 1,
+  headlineScale: 1,
   logoUrl: "/images/logo/YUP-O_LOGO.png",
-  photoOverlayOpacity: 70,
+  photoOverlayOpacity: 68,
   showDotGrid: true,
   showAmbientGlow: true,
   showFrameBorder: true,
